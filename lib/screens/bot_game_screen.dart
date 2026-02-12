@@ -884,6 +884,14 @@ class _BotGameScreenState extends State<BotGameScreen> {
         ? 'timeout'
         : _gameModel.terminationReason;
 
+    // Fetch current ratings for both players
+    final myScores = user != null
+        ? await _scoringService.getPlayerScores(user.id)
+        : {'avg_score': 50.0};
+    final botScores = await _scoringService.getPlayerScores(widget.botId);
+    final myRating = (myScores['avg_score'] as double?) ?? 50.0;
+    final botRating = (botScores['avg_score'] as double?) ?? 50.0;
+
     // Compute scores
     GameScore playerScore = _scoringService.computeScore(
       playerId: _humanColor.name,
@@ -893,8 +901,8 @@ class _BotGameScreenState extends State<BotGameScreen> {
       isDraw: isDraw,
       playerPiecesRemaining: humanPieces,
       opponentPiecesRemaining: botPieces,
-      playerRating: 50.0,
-      opponentRating: 50.0,
+      playerRating: myRating,
+      opponentRating: botRating,
       isOnline: true, // Treat as online game for scoring
       totalMoves: humanMoveCount,
       aiDifficultyIndex: -1,
@@ -909,8 +917,8 @@ class _BotGameScreenState extends State<BotGameScreen> {
       isDraw: isDraw,
       playerPiecesRemaining: botPieces,
       opponentPiecesRemaining: humanPieces,
-      playerRating: 50.0,
-      opponentRating: 50.0,
+      playerRating: botRating,
+      opponentRating: myRating,
       isOnline: true,
       totalMoves: botMoveCount,
       aiDifficultyIndex: -1,
@@ -989,14 +997,20 @@ class _BotGameScreenState extends State<BotGameScreen> {
       if (pid == user.id || pid == _humanColor.name) humanMoveCount++;
     }
 
+    // Fetch current ratings for accurate scoring
+    final myScores = await _scoringService.getPlayerScores(user.id);
+    final botScores = await _scoringService.getPlayerScores(widget.botId);
+    final myRating = (myScores['avg_score'] as double?) ?? 50.0;
+    final botRating = (botScores['avg_score'] as double?) ?? 50.0;
+
     final playerScore = _scoringService.computeScore(
       playerId: user.id,
       winnerId: winnerId,
       isDraw: isDraw,
       playerPiecesRemaining: humanPieces,
       opponentPiecesRemaining: botPieces,
-      playerRating: 50.0,
-      opponentRating: 50.0,
+      playerRating: myRating,
+      opponentRating: botRating,
       isOnline: true,
       totalMoves: humanMoveCount,
       aiDifficultyIndex: -1,

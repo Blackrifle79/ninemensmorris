@@ -36,7 +36,7 @@ class AuthService {
 
       if (response.user != null) {
         return AuthResult.success(
-          message: 'Account created! Please check your email to verify.',
+          message: 'Account created! You can now sign in.',
         );
       } else {
         return AuthResult.failure('Failed to create account');
@@ -152,7 +152,7 @@ class AuthService {
       case 'Invalid login credentials':
         return 'Invalid email or password';
       case 'Email not confirmed':
-        return 'Please verify your email before signing in';
+        return 'Email not confirmed. Please check your inbox or try signing up again.';
       case 'User already registered':
         return 'An account with this email already exists';
       default:

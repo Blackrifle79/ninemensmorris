@@ -500,9 +500,10 @@ class _AuthScreenState extends State<AuthScreen> {
                                           children: [
                                             // Google "G" logo colors
                                             SizedBox(
-                                              width: 20,
-                                              height: 20,
+                                              width: 24,
+                                              height: 24,
                                               child: CustomPaint(
+                                                size: const Size(24, 24),
                                                 painter: _GoogleLogoPainter(),
                                               ),
                                             ),
@@ -663,46 +664,25 @@ class _GoogleLogoPainter extends CustomPainter {
       ..strokeWidth = size.width * 0.18
       ..strokeCap = StrokeCap.butt;
 
+    final rect = Rect.fromCircle(center: center, radius: radius * 0.7);
+
     // Draw the colored arcs (G shape)
-    // Blue (right side)
+    // Gap is at upper-right (~1 o'clock to 3 o'clock) where the bar meets the arc
+    // Blue (right side, from 3 o'clock going clockwise)
     paint.color = blue;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius * 0.7),
-      -0.4, // start angle
-      1.5, // sweep angle
-      false,
-      paint,
-    );
+    canvas.drawArc(rect, 0.0, 1.2, false, paint);
 
     // Green (bottom)
     paint.color = green;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius * 0.7),
-      1.1,
-      0.9,
-      false,
-      paint,
-    );
+    canvas.drawArc(rect, 1.2, 1.2, false, paint);
 
-    // Yellow (left-bottom)
+    // Yellow (left)
     paint.color = yellow;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius * 0.7),
-      2.0,
-      0.7,
-      false,
-      paint,
-    );
+    canvas.drawArc(rect, 2.4, 1.2, false, paint);
 
-    // Red (top)
+    // Red (top, larger arc covering from ~10 o'clock to ~1 o'clock)
     paint.color = red;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius * 0.7),
-      2.7,
-      0.9,
-      false,
-      paint,
-    );
+    canvas.drawArc(rect, 3.6, 1.8, false, paint);
 
     // Blue horizontal bar
     paint.color = blue;

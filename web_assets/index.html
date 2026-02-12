@@ -168,75 +168,107 @@
             messageDiv.className = 'message ' + (isError ? 'error' : 'success');
         }
         
-        // Disable form until recovery session is established
-        submitBtn.disabled = true;
+        function setReady() {
+            recoveryReady = true;
+            submitBtn.disabled = false;
+            showMessage('Enter your new password below.', false);
+        }
         
-        // Listen for Supabase auth events — this handles both
-        // PKCE flow (?code=xxx) and implicit flow (#access_token=xxx)
-        sbClient.auth.onAuthStateChange(async (event, session) => {
-            console.log('Auth event:', event);
-            if (event === 'PASSWORD_RECOVERY') {
-                recoveryReady = true;
-                submitBtn.disabled = false;
-                showMessage('Enter your new password below.', false);
-            } else if (event === 'SIGNED_IN' && !recoveryReady) {
-                // Some Supabase versions fire SIGNED_IN instead of PASSWORD_RECOVERY
-                recoveryReady = true;
-                submitBtn.disabled = false;
+        function setError(msg) {
+            showMessage(msg || 'Invalid or expired reset link. Please request a new one.', true);
+            submitBtn.disabled = true;
+        }
+        
+        // Start disabled
+        submitBtn.disabled = true;
+        showMessage('Verifying reset link...', false);
+        
+        // Listen for auth state changes — Supabase fires these when it
+        // picks up tokens from the URL hash automatically
+        sbClient.auth.onAuthStateChange((event, session) => {
+            console.log('Auth event:', event, session ? 'has session' : 'no session');
+            if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && !recoveryReady)) {
+                setReady();
             }
         });
         
+        // Try all possible token formats
         async function init() {
-            const params = new URLSearchParams(window.location.search);
-            const tokenHash = params.get('token_hash');
-            const type = params.get('type');
+            const url = new URL(window.location.href);
             
+            // Method 1: PKCE flow — ?token_hash=xxx&type=recovery
+            const tokenHash = url.searchParams.get('token_hash');
+            const type = url.searchParams.get('type');
             if (tokenHash && type === 'recovery') {
-                // Verify the token directly with Supabase
-                const { error } = await sbClient.auth.verifyOtp({
-                    token_hash: tokenHash,
-                    type: 'recovery'
-                });
+                console.log('Found token_hash, verifying...');
+                const { error } = await sbClient.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
                 if (error) {
                     console.error('verifyOtp error:', error);
-                    showMessage('Invalid or expired reset link. Please request a new one.', true);
-                    submitBtn.disabled = true;
-                    return;
+                    setError();
+                } else {
+                    setReady();
                 }
-                // onAuthStateChange should fire, but set ready just in case
-                recoveryReady = true;
-                submitBtn.disabled = false;
-                showMessage('Enter your new password below.', false);
                 return;
             }
             
-            // Fallback: check for hash fragment (implicit flow)
-            const hashParams = new URLSearchParams(window.location.hash.substring(1));
-            const accessToken = hashParams.get('access_token');
-            const hashType = hashParams.get('type');
+            // Method 2: Implicit flow — #access_token=xxx&type=recovery
+            const hash = window.location.hash.substring(1);
+            if (hash) {
+                const hashParams = new URLSearchParams(hash);
+                const accessToken = hashParams.get('access_token');
+                const refreshToken = hashParams.get('refresh_token');
+                const hashType = hashParams.get('type');
+                
+                if (accessToken && hashType === 'recovery') {
+                    console.log('Found access_token in hash, setting session...');
+                    const { error } = await sbClient.auth.setSession({
+                        access_token: accessToken,
+                        refresh_token: refreshToken || '',
+                    });
+                    if (error) {
+                        console.error('setSession error:', error);
+                        setError();
+                    } else {
+                        setReady();
+                    }
+                    return;
+                }
+                
+                // Sometimes Supabase puts tokens in hash without type
+                if (accessToken) {
+                    console.log('Found access_token without type, trying anyway...');
+                    const { error } = await sbClient.auth.setSession({
+                        access_token: accessToken,
+                        refresh_token: refreshToken || '',
+                    });
+                    if (!error) {
+                        setReady();
+                        return;
+                    }
+                }
+            }
             
-            if (hashType === 'recovery' && accessToken) {
-                const { error } = await sbClient.auth.setSession({
-                    access_token: accessToken,
-                    refresh_token: hashParams.get('refresh_token') || ''
-                });
+            // Method 3: ?code=xxx (PKCE authorization code)
+            const code = url.searchParams.get('code');
+            if (code) {
+                console.log('Found auth code, exchanging...');
+                const { error } = await sbClient.auth.exchangeCodeForSession(code);
                 if (error) {
-                    showMessage('Invalid or expired reset link. Please request a new one.', true);
-                    submitBtn.disabled = true;
-                    return;
+                    console.error('exchangeCode error:', error);
+                    setError();
+                } else {
+                    setReady();
                 }
-                recoveryReady = true;
-                submitBtn.disabled = false;
                 return;
             }
             
-            // No token found at all — wait a moment for onAuthStateChange
+            // No token found — wait 5s for onAuthStateChange (Supabase auto-detects hash)
+            console.log('No tokens found in URL, waiting for auth state change...');
             setTimeout(() => {
                 if (!recoveryReady) {
-                    showMessage('Invalid or expired reset link. Please request a new one.', true);
-                    submitBtn.disabled = true;
+                    setError();
                 }
-            }, 3000);
+            }, 5000);
         }
         
         form.addEventListener('submit', async (e) => {

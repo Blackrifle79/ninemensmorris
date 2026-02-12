@@ -21,6 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _email = '';
   String? _originalEmail;
   bool _isLoading = false;
+  bool _isGoogleUser = false;
 
   @override
   void initState() {
@@ -70,6 +71,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         supabaseName = '';
       }
     }
+    // Check if signed in with Google
+    final isGoogle =
+        user?.appMetadata['provider'] == 'google' ||
+        (user?.identities?.any((i) => i.provider == 'google') ?? false);
+
     setState(() {
       _playerName = supabaseName?.isNotEmpty == true
           ? supabaseName!
@@ -78,6 +84,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _originalEmail = _email;
       _nameController.text = _playerName;
       _emailController.text = _email;
+      _isGoogleUser = isGoogle;
     });
   }
 
@@ -483,15 +490,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         style: AppStyles.buttonText,
                                       ),
                                     ),
-                              const SizedBox(height: 12),
-                              ElevatedButton(
-                                onPressed: _resetPassword,
-                                style: AppStyles.primaryButtonStyle,
-                                child: const Text(
-                                  'Reset password',
-                                  style: AppStyles.buttonText,
+                              if (!_isGoogleUser) ...[
+                                const SizedBox(height: 12),
+                                ElevatedButton(
+                                  onPressed: _resetPassword,
+                                  style: AppStyles.primaryButtonStyle,
+                                  child: const Text(
+                                    'Reset password',
+                                    style: AppStyles.buttonText,
+                                  ),
                                 ),
-                              ),
+                              ],
                               const SizedBox(height: 12),
                               ElevatedButton(
                                 onPressed: _confirmSignOut,
