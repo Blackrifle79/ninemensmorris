@@ -6,6 +6,7 @@
 // so the app renders in its logged-out state.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:nine_mens_morris/config/supabase_config.dart';
@@ -15,6 +16,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    // Supabase's auth storage is backed by SharedPreferences, which has no
+    // platform implementation in the test environment; mock it in-memory.
+    SharedPreferences.setMockInitialValues({});
+
     await Supabase.initialize(
       url: SupabaseConfig.supabaseUrl,
       anonKey: SupabaseConfig.supabaseAnonKey,
